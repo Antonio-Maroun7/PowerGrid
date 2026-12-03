@@ -1,3 +1,8 @@
 *.exe
 test
 grid
+
+
+status.txt
+network.txt
+critical.txt
