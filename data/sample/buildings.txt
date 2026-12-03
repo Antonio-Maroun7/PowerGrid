@@ -1,0 +1,4 @@
+B01|Haddad Bldg|T01,T02
+B02|Khoury Bldg|T01
+B03|Saliba Bldg|T02,T01
+B04|Nassar Bldg|T02
