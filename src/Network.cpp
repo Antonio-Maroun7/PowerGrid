@@ -357,3 +357,182 @@ void Network::computeSupply() {
     setUnitStates();                   // step 4
     for (GridNode* p = firstPlant; p != nullptr; p = p->nextSibling) rollUpLoads(p);
 }
+
+
+// =====================================================================
+//  Fail / restore
+// =====================================================================
+
+// Purpose : options 2 and 3 - set a plant, substation, transformer or generator UP or DOWN.
+//           The caller recomputes the supply state afterwards.
+// Input   : id = element ID, up = new status.
+// Output  : -1 if no such failable element, 0 if it was already in that status, 1 if changed.
+int Network::setStatus(const std::string& id, bool up) {
+    GridNode* node = gridIndex.find(id);
+    if (node != nullptr) {
+        if (node->up == up) return 0;
+        node->up = up;
+        return 1;
+    }
+    Generator* g = generatorIndex.find(id);
+    if (g != nullptr) {
+        if (g->up == up) return 0;
+        g->up = up;
+        return 1;
+    }
+    return -1;
+}
+
+// =====================================================================
+//  Output
+// =====================================================================
+
+// Purpose : the one-line summary printed after options 1, 2 and 3.
+// Input   : out = stream.   Output: none.
+void Network::printSummaryLine(std::ostream& out) const {
+    out << "EDL: " << edlCount << " units | GEN: " << genCount
+        << " units | DARK: " << darkCount << " units\n";
+}
+
+// Purpose : status word of a grid node: UP, UP (not energized) or DOWN.
+// Input   : node.   Output: the word.
+std::string Network::statusWord(const GridNode* node) {
+    if (!node->up) return "DOWN";
+    if (!node->energized) return "UP (not energized)";
+    return "UP";
+}
+
+// Purpose : option 4 - counts, DOWN elements, OVERLOADED nodes, DARK units by priority.
+// Input   : out = stream (screen or status.txt).   Output: none.
+void Network::writeStatus(std::ostream& out) const {
+    out << "EDL: " << edlCount << " | GEN: " << genCount << " | DARK: " << darkCount
+        << " | TOTAL: " << unitTotal << "\n";
+
+    // DOWN: grid nodes (ascending ID) then generators (ascending ID)
+    out << "DOWN:";
+    bool any = false;
+    for (size_t i = 0; i < gridSorted.size(); i++)
+        if (!gridSorted[i]->up) { out << (any ? ", " : " ") << gridSorted[i]->id; any = true; }
+    for (size_t i = 0; i < generatorsSorted.size(); i++)
+        if (!generatorsSorted[i]->up) { out << (any ? ", " : " ") << generatorsSorted[i]->id; any = true; }
+    if (!any) out << " none";
+    out << "\n";
+
+    // OVERLOADED: substations and plants whose load exceeds their capacity
+    out << "OVERLOADED:";
+    any = false;
+    for (size_t i = 0; i < gridSorted.size(); i++) {
+        GridNode* n = gridSorted[i];
+        if (n->type != 'T' && n->load > n->capacity) { out << (any ? ", " : " ") << n->id; any = true; }
+    }
+    if (!any) out << " none";
+    out << "\n";
+
+    // DARK units sorted by priority (1, then 2, then 3); inside a priority by
+    // building ID then file order. Three passes keep it simple and stable: O(3 * U).
+    out << "DARK UNITS:";
+    if (darkCount == 0) out << " none";
+    out << "\n";
+    for (int p = 1; p <= 3; p++)
+        for (size_t i = 0; i < buildingsSorted.size(); i++) {
+            const Building* b = buildingsSorted[i];
+            for (size_t j = 0; j < b->units.size(); j++) {
+                const Unit& u = b->units[j];
+                if (u.state == STATE_DARK && u.priority == p)
+                    out << "    " << b->id << " " << u.name << " " << u.priority << "\n";
+            }
+        }
+}
+
+// Purpose : print the grid forest in pre-order, 4 spaces per level, with the buildings
+//           assigned under each transformer.
+// Input   : out, first = first node of a sibling list, level = depth (0 for plants).
+// Output  : none.
+void Network::printTree(std::ostream& out, GridNode* first, int level) const {
+    for (GridNode* n = first; n != nullptr; n = n->nextSibling) {
+        std::string indent(level * 4, ' ');
+        out << indent << n->id << " " << n->name << " | " << statusWord(n)
+            << " | load " << n->load << "/" << n->capacity;
+        if (n->type != 'T' && n->load > n->capacity) out << " | OVERLOADED";
+        out << "\n";
+        if (n->type == 'T') {
+            for (size_t i = 0; i < n->assigned.size(); i++)
+                out << indent << "    " << n->assigned[i]->id << " " << n->assigned[i]->name
+                    << " | " << n->assigned[i]->load << " A\n";
+        }
+        printTree(out, n->firstChild, level + 1);
+    }
+}
+
+// Purpose : option 5 - the whole network (tree, buildings on generators, generators).
+// Input   : out = stream (network.txt).   Output: none.
+void Network::writeNetwork(std::ostream& out) const {
+    printTree(out, firstPlant, 0);
+
+    out << "BUILDINGS ON GENERATORS:";
+    bool any = false;
+    for (size_t i = 0; i < buildingsSorted.size(); i++)
+        if (buildingsSorted[i]->assignedTo == nullptr) {
+            if (!any) out << "\n";
+            out << "    " << buildingsSorted[i]->id << " " << buildingsSorted[i]->name
+                << " | " << buildingsSorted[i]->load << " A\n";
+            any = true;
+        }
+    if (!any) out << " none\n";
+
+    out << "GENERATORS:\n";
+    for (size_t i = 0; i < generatorsSorted.size(); i++) {
+        const Generator* g = generatorsSorted[i];
+        out << g->id << " " << g->name << " | " << (g->up ? "UP" : "DOWN")
+            << " | used " << g->used << "/" << g->capacity
+            << " | served " << g->served << " | not served " << g->notServed << "\n";
+    }
+}
+
+// Purpose : option 6 - fail each UP element alone, count DARK units, restore it,
+//           rank (most DARK first, ties by ID ascending) and print the top 5.
+//           Cost: E recomputations, E = number of UP elements.
+// Input   : out = stream (screen or critical.txt).   Output: none.
+void Network::criticalAnalysis(std::ostream& out) {
+    // One result per tested element.
+    struct Result { std::string id; std::string name; int dark; };
+    std::vector<Result> results;
+
+    for (size_t i = 0; i < gridSorted.size(); i++) {
+        GridNode* n = gridSorted[i];
+        if (!n->up) continue;
+        n->up = false;
+        computeSupply();
+        Result r; r.id = n->id; r.name = n->name; r.dark = darkCount;
+        results.push_back(r);
+        n->up = true;
+    }
+    for (size_t i = 0; i < generatorsSorted.size(); i++) {
+        Generator* g = generatorsSorted[i];
+        if (!g->up) continue;
+        g->up = false;
+        computeSupply();
+        Result r; r.id = g->id; r.name = g->name; r.dark = darkCount;
+        results.push_back(r);
+        g->up = true;
+    }
+    computeSupply();   // back to exactly the state before the analysis
+
+    // Insertion sort: more DARK units first, ties broken by ascending ID.
+    for (size_t i = 1; i < results.size(); i++) {
+        Result key = results[i];
+        int j = (int)i - 1;
+        while (j >= 0 && (results[j].dark < key.dark ||
+                          (results[j].dark == key.dark && results[j].id > key.id))) {
+            results[j + 1] = results[j];
+            j--;
+        }
+        results[j + 1] = key;
+    }
+
+    size_t top = results.size() < 5 ? results.size() : 5;
+    if (top == 0) out << "No element is UP.\n";
+    for (size_t i = 0; i < top; i++)
+        out << (i + 1) << ". " << results[i].id << " " << results[i].name << ": "
+            << results[i].dark << " DARK units\n";
+}
