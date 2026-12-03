@@ -1,0 +1,43 @@
+Practice set - expected results
+===============================
+Each situation starts from freshly loaded data. Your summary line and status.txt
+must show these counts, and network.txt these generator lines.
+
+1. No failure
+  EDL: 151 | GEN: 0 | DARK: 0 | TOTAL: 151
+  OVERLOADED: S26
+  G03 | UP | used 0/45 | served 0 | not served 0
+  G08 | UP | used 0/200 | served 0 | not served 0
+  G09 | UP | used 0/130 | served 0 | not served 0
+  G11 | UP | used 0/170 | served 0 | not served 0
+
+2. Fail P03
+  EDL: 23 | GEN: 36 | DARK: 92 | TOTAL: 151
+  OVERLOADED: none
+  G03 | UP | used 45/45 | served 3 | not served 29
+  G08 | UP | used 200/200 | served 17 | not served 11
+  G09 | UP | used 35/130 | served 4 | not served 0
+  G11 | UP | used 170/170 | served 12 | not served 12
+
+3. Fail S34 and G03
+  EDL: 110 | GEN: 20 | DARK: 21 | TOTAL: 151
+  OVERLOADED: S26
+  G03 | DOWN | used 0/45 | served 0 | not served 0
+  G08 | UP | used 160/200 | served 14 | not served 0
+  G09 | UP | used 0/130 | served 0 | not served 0
+  G11 | UP | used 70/170 | served 6 | not served 0
+
+4. Fail T41 and T72 and T74
+  EDL: 124 | GEN: 4 | DARK: 23 | TOTAL: 151
+  OVERLOADED: none
+  G03 | UP | used 45/45 | served 3 | not served 13
+  G08 | UP | used 0/200 | served 0 | not served 0
+  G09 | UP | used 0/130 | served 0 | not served 0
+  G11 | UP | used 10/170 | served 1 | not served 0
+
+Critical elements (option 6, from situation 1):
+  1. P03 Zahrani Plant: 92 DARK units
+  2. S26 Mar Elias Sub: 28 DARK units
+  3. S39 Ras Beirut Sub: 17 DARK units
+  4. S34 Zalka Sub: 15 DARK units
+  5. T41 Mar Elias 2: 15 DARK units

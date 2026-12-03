@@ -1,0 +1,26 @@
+B77|Matar Residence|T41
+B64|Zein Residence|T83,T30,T17
+B01|Tannous Residence|T67,T17,T01
+B62|Bou Saab Bldg|T74,T65,T07
+B92|Bitar Court|T01,T07
+B27|Chidiac Court|T48
+B81|Khalil Bldg|T44
+B34|Saliba Court|T17
+B03|El Hage Bldg|T39,T48
+B84|Mansour Center|T41,T72,T17
+B09|Abboud Center|T67,T17,T48
+B53|Harb Tower|T07,T01
+B65|Najjar Center|T65,T17
+B13|Salameh Bldg|T30,T72,T65
+B11|Nakhle Residence|T01,T41,T30
+B44|Hayek Bldg|T39
+B20|Itani Residence|T67
+B39|Kassab Tower|T39,T48
+B15|Akl Tower|T74
+B94|Wehbe Court|T74,T67
+B31|Yazbek Bldg|T07
+B37|Rahme Bldg|T44,T07
+B59|Boutros Tower|T65
+B35|Azar Tower|T07,T01
+B71|Hanna Residence|T72
+B41|Maalouf Bldg|T41

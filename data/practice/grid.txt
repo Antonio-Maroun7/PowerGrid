@@ -1,0 +1,19 @@
+P03|-|2600|Zahrani Plant
+P08|-|500|Baalbek Plant
+S39|P03|860|Ras Beirut Sub
+S26|P03|440|Mar Elias Sub
+S08|P08|390|Saida Sub
+S34|P03|830|Zalka Sub
+T48|S08|80|Saida 2
+T39|S08|360|Saida 1
+T44|S39|210|Ras Beirut 3
+T65|S34|170|Zalka 2
+T67|S34|360|Zalka 3
+T74|S34|230|Zalka 4
+T30|S26|130|Mar Elias 1
+T07|S39|400|Ras Beirut 2
+T72|S26|60|Mar Elias 3
+T01|S39|250|Ras Beirut 1
+T17|S34|90|Zalka 1
+T41|S26|300|Mar Elias 2
+T83|S26|90|Mar Elias 4
