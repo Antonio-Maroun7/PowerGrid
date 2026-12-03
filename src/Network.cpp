@@ -223,5 +223,137 @@ bool Network::load(const std::string& folder, std::ostream& msg) {
     return true;
 }
 
-// TEMPORARY - delete these 2 lines in Step 6
-void Network::computeSupply() {}
+// =====================================================================
+//  Supply computation (the 4 steps + load roll-up)
+// =====================================================================
+
+// Purpose : Step 1 - a node is energized iff it is UP and its parent is energized.
+//           Pre-order walk of the forest. Cost O(number of grid nodes).
+// Input   : first = first node of a sibling list, parentEnergized = state of their parent
+//           (true for the plants, which have no parent).   Output: none.
+void Network::energize(GridNode* first, bool parentEnergized) {
+    for (GridNode* n = first; n != nullptr; n = n->nextSibling) {
+        n->energized = n->up && parentEnergized;
+        energize(n->firstChild, n->energized);
+    }
+}
+
+// Purpose : set every grid node's load to 0 and empty the transformers' building lists.
+// Input   : first = first node of a sibling list.   Output: none.
+void Network::resetLoads(GridNode* first) {
+    for (GridNode* n = first; n != nullptr; n = n->nextSibling) {
+        n->load = 0;
+        n->assigned.clear();
+        resetLoads(n->firstChild);
+    }
+}
+
+// Purpose : Step 2 - assign buildings to transformers in up to 3 rounds.
+//           Round r looks at the r-th source of every still-unassigned building,
+//           buildings taken in ascending ID order. Cost O(3 * B).
+// Input   : none.   Output: none (sets assignedTo and transformer loads).
+void Network::assignBuildings() {
+    for (size_t i = 0; i < buildingsSorted.size(); i++) buildingsSorted[i]->assignedTo = nullptr;
+
+    for (int round = 0; round < 3; round++) {
+        for (size_t i = 0; i < buildingsSorted.size(); i++) {
+            Building* b = buildingsSorted[i];
+            if (b->assignedTo != nullptr || round >= b->numSources) continue;
+            GridNode* t = b->sources[round];
+            if (t->energized && t->load + b->load <= t->capacity) {
+                b->assignedTo = t;
+                t->load += b->load;
+                // keep t->assigned sorted by building ID (insertion step, no <algorithm>)
+                t->assigned.push_back(b);
+                int k = (int)t->assigned.size() - 1;
+                while (k > 0 && t->assigned[k - 1]->id > b->id) {
+                    t->assigned[k] = t->assigned[k - 1];
+                    k--;
+                }
+                t->assigned[k] = b;
+            }
+        }
+    }
+}
+
+// Purpose : Step 3 - for each UP generator, put one request per subscribed unit whose
+//           building is on generators into a min-heap, then serve them in priority order.
+//           A request that does not fit is skipped; a smaller one later may still fit.
+//           Cost O(R log R) per generator, R = number of its requests.
+// Input   : none.   Output: none (sets servedByGen and the generators' counters).
+void Network::allocateGenerators() {
+    for (size_t i = 0; i < buildingsSorted.size(); i++)
+        for (size_t j = 0; j < buildingsSorted[i]->units.size(); j++)
+            buildingsSorted[i]->units[j].servedByGen = false;
+
+    for (size_t g = 0; g < generatorsSorted.size(); g++) {
+        Generator* gen = generatorsSorted[g];
+        gen->used = gen->served = gen->notServed = 0;
+        if (!gen->up) continue;                       // a DOWN generator serves nobody
+
+        MinHeap<Request> heap;
+        int seq = 0;
+        for (size_t k = 0; k < gen->subscribers.size(); k++) {
+            Unit* u = gen->subscribers[k];
+            if (u->building->assignedTo == nullptr) {  // building is on generators
+                Request r;
+                r.unit = u;
+                r.priority = u->priority;
+                r.amount = u->genAmps;
+                r.seq = seq++;
+                heap.insert(r);
+            }
+        }
+
+        int remaining = gen->capacity;
+        while (!heap.isEmpty()) {
+            Request r = heap.extractMin();
+            if (r.amount <= remaining) {
+                remaining -= r.amount;
+                r.unit->servedByGen = true;
+                gen->used += r.amount;
+                gen->served++;
+            } else {
+                gen->notServed++;
+            }
+        }
+    }
+}
+
+// Purpose : Step 4 - give every unit exactly one state (EDL, GEN or DARK) and count them.
+// Input   : none.   Output: none (sets state, edlCount, genCount, darkCount).
+void Network::setUnitStates() {
+    edlCount = genCount = darkCount = 0;
+    for (size_t i = 0; i < buildingsSorted.size(); i++) {
+        Building* b = buildingsSorted[i];
+        for (size_t j = 0; j < b->units.size(); j++) {
+            Unit& u = b->units[j];
+            if (b->assignedTo != nullptr)  { u.state = STATE_EDL;  edlCount++; }
+            else if (u.servedByGen)        { u.state = STATE_GEN;  genCount++; }
+            else                           { u.state = STATE_DARK; darkCount++; }
+        }
+    }
+}
+
+// Purpose : load roll-up (post-order): substation = sum of its transformers,
+//           plant = sum of its substations. Transformer loads come from step 2.
+// Input   : node = a grid node.   Output: the node's load.
+int Network::rollUpLoads(GridNode* node) {
+    if (node->type == 'T') return node->load;
+    int sum = 0;
+    for (GridNode* c = node->firstChild; c != nullptr; c = c->nextSibling) sum += rollUpLoads(c);
+    node->load = sum;
+    return sum;
+}
+
+// Purpose : recompute the whole supply state from scratch (steps 1-4 + roll-up).
+// Input   : none.   Output: none.
+void Network::computeSupply() {
+    if (!loaded) return;
+    energize(firstPlant, true);        // step 1
+    resetLoads(firstPlant);
+    assignBuildings();                 // step 2
+    allocateGenerators();              // step 3
+    setUnitStates();                   // step 4
+    for (GridNode* p = firstPlant; p != nullptr; p = p->nextSibling) rollUpLoads(p);
+}
