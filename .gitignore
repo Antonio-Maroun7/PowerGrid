@@ -1,8 +1,4 @@
 *.exe
-test
-grid
-
-
-status.txt
-network.txt
-critical.txt
+/status.txt
+/network.txt
+/critical.txt

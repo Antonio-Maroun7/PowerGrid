@@ -1,0 +1,51 @@
+P03 Zahrani Plant | UP | load 1927/2600
+    S26 Mar Elias Sub | UP | load 497/440 | OVERLOADED
+        T30 Mar Elias 1 | UP | load 105/130
+            B13 Salameh Bldg | 105 A
+        T41 Mar Elias 2 | UP | load 267/300
+            B41 Maalouf Bldg | 76 A
+            B77 Matar Residence | 131 A
+            B84 Mansour Center | 60 A
+        T72 Mar Elias 3 | UP | load 53/60
+            B71 Hanna Residence | 53 A
+        T83 Mar Elias 4 | UP | load 72/90
+            B64 Zein Residence | 72 A
+    S34 Zalka Sub | UP | load 713/830
+        T17 Zalka 1 | UP | load 64/90
+            B34 Saliba Court | 64 A
+        T65 Zalka 2 | UP | load 154/170
+            B59 Boutros Tower | 103 A
+            B65 Najjar Center | 51 A
+        T67 Zalka 3 | UP | load 296/360
+            B01 Tannous Residence | 105 A
+            B09 Abboud Center | 109 A
+            B20 Itani Residence | 82 A
+        T74 Zalka 4 | UP | load 199/230
+            B15 Akl Tower | 90 A
+            B62 Bou Saab Bldg | 55 A
+            B94 Wehbe Court | 54 A
+    S39 Ras Beirut Sub | UP | load 717/860
+        T01 Ras Beirut 1 | UP | load 222/250
+            B11 Nakhle Residence | 131 A
+            B92 Bitar Court | 91 A
+        T07 Ras Beirut 2 | UP | load 343/400
+            B31 Yazbek Bldg | 104 A
+            B35 Azar Tower | 126 A
+            B53 Harb Tower | 113 A
+        T44 Ras Beirut 3 | UP | load 152/210
+            B37 Rahme Bldg | 100 A
+            B81 Khalil Bldg | 52 A
+P08 Baalbek Plant | UP | load 361/500
+    S08 Saida Sub | UP | load 361/390
+        T39 Saida 1 | UP | load 293/360
+            B03 El Hage Bldg | 60 A
+            B39 Kassab Tower | 99 A
+            B44 Hayek Bldg | 134 A
+        T48 Saida 2 | UP | load 68/80
+            B27 Chidiac Court | 68 A
+BUILDINGS ON GENERATORS: none
+GENERATORS:
+G03 Abou Charbel | UP | used 0/45 | served 0 | not served 0
+G08 Abou Tony | UP | used 0/200 | served 0 | not served 0
+G09 Abou Fadi | UP | used 0/130 | served 0 | not served 0
+G11 Abou Rami | UP | used 0/170 | served 0 | not served 0
