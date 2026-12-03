@@ -1,10 +1,10 @@
 /*
- * Project : Power Grid & Generator Network in C++ (CSIS217 - Advanced Data Structures)
- * Authors : Antonio Maroun, George Frangieh
- * Date    : December 2026
- * File    : Entities.h
- *
- * The items of the network: GridNode (plant / substation / transformer),
+ * Project: Power Grid & Generator Network in C++
+ * Course: CSIS217 - Advanced Data Structures
+ * Authors: Antonio Maroun, George Frangieh
+ * Date: December 2026
+ * File: Entities.h
+ * Description: The items of the network: GridNode (plant / substation / transformer),
  * Unit, Building, Generator and Request (the item stored in the min-heap).
  * They are simple structs: the Network class holds the logic.
  */
@@ -32,10 +32,10 @@ struct GridNode {
     std::string id;          // "P01", "S01", "T01"
     std::string name;        // "Zouk Plant"
     char type;               // 'P', 'S' or 'T' (first letter of the ID)
-    int capacity;            // in amperes
+    long long capacity;      // in amperes
     bool up;                 // status UP (true) or DOWN (false)
     bool energized;          // computed in step 1
-    int load;                // computed: step 2 (transformers) and roll-up (S, P)
+    long long load;          // computed: step 2 (transformers) and roll-up (S, P)
 
     GridNode* parent;        // nullptr for a plant
     GridNode* firstChild;    // nullptr for a transformer
@@ -43,7 +43,10 @@ struct GridNode {
 
     std::vector<Building*> assigned;   // transformers only: buildings fed (ascending ID)
 
-    GridNode(const std::string& i, const std::string& n, int cap)
+    // Purpose: initialize an UP grid node with no links or computed load.
+    // Input: i, the nonempty ID, n, the name, and cap, capacity in amperes.
+    // Output: None.
+    GridNode(const std::string& i, const std::string& n, long long cap)
         : id(i), name(n), type(i[0]), capacity(cap), up(true), energized(false), load(0),
           parent(nullptr), firstChild(nullptr), nextSibling(nullptr) {}
 };
@@ -54,15 +57,18 @@ struct GridNode {
  */
 struct Unit {
     std::string name;        // "Clinic", "Apt1" (unique inside its building)
-    int edlAmps;             // demand on the EDL grid
+    long long edlAmps;       // demand on the EDL grid
     std::string genId;       // subscribed generator ID, or "-" for none
     Generator* generator;    // link to the subscribed generator (nullptr if none)
-    int genAmps;             // subscribed amount (0 if none)
+    long long genAmps;       // subscribed amount (0 if none)
     int priority;            // 1 = critical, 2 = shared service, 3 = household / shop
     Building* building;      // back link to the building that contains the unit
     bool servedByGen;        // set in step 3
     UnitState state;         // set in step 4
 
+    // Purpose: initialize an unlinked unit before reading its input fields.
+    // Input: None.
+    // Output: None.
     Unit() : edlAmps(0), generator(nullptr), genAmps(0), priority(3),
              building(nullptr), servedByGen(false), state(STATE_DARK) {}
 };
@@ -74,12 +80,15 @@ struct Unit {
 struct Building {
     std::string id;          // "B01"
     std::string name;        // "Haddad Bldg"
-    int load;                // sum of the EDL demands of its units
+    long long load;          // sum of the EDL demands of its units
     GridNode* sources[3];    // pointers to the transformer nodes, first = preferred
     int numSources;          // 1 to 3
     std::vector<Unit> units; // the units of the building, in file order
     GridNode* assignedTo;    // transformer chosen in step 2 (nullptr = on generators)
 
+    // Purpose: create a building before attaching its sources and units.
+    // Input: i, the building ID, and n, the name.
+    // Output: None.
     Building(const std::string& i, const std::string& n)
         : id(i), name(n), load(0), numSources(0), assignedTo(nullptr) {
         sources[0] = sources[1] = sources[2] = nullptr;
@@ -93,14 +102,17 @@ struct Building {
 struct Generator {
     std::string id;                 // "G01"
     std::string name;               // "Abou Tony"
-    int capacity;                   // in amperes
+    long long capacity;             // in amperes
     bool up;                        // status
-    int used;                       // sum of the amounts served (step 3)
+    long long used;                 // sum of the amounts served (step 3)
     int served;                     // number of units served
     int notServed;                  // number of requests refused
     std::vector<Unit*> subscribers; // units subscribed (building ID order, then file order)
 
-    Generator(const std::string& i, const std::string& n, int cap)
+    // Purpose: initialize an UP generator with zero usage and no subscribers.
+    // Input: i, the generator ID, n, the name, and cap, capacity in amperes.
+    // Output: None.
+    Generator(const std::string& i, const std::string& n, long long cap)
         : id(i), name(n), capacity(cap), up(true), used(0), served(0), notServed(0) {}
 };
 
@@ -113,10 +125,12 @@ struct Generator {
 struct Request {
     Unit* unit;       // the unit asking for power
     int priority;     // copy of the unit's priority (the heap key)
-    int amount;       // subscribed amount (GEN_AMPS)
+    long long amount; // subscribed amount (GEN_AMPS)
     int seq;          // collection order, used to break ties
 
-    // Purpose : heap ordering. Input: other request. Output: true if *this is served first.
+    // Purpose: order requests by priority, then by collection sequence.
+    // Input: other, the request to compare with.
+    // Output: true if this request precedes the other.
     bool operator<(const Request& other) const {
         if (priority != other.priority) return priority < other.priority;
         return seq < other.seq;

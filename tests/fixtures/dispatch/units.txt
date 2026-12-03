@@ -1,0 +1,11 @@
+B06|House|1|G01|3|2
+B04|TooBig|3|G02|6|1
+B04|ZFirst|2|G02|3|2
+B08|House|4|-|0|3
+B05|House|1|G01|3|2
+B04|ASecond|2|G02|3|2
+B03|House|5|-|0|3
+B04|Small|2|G02|2|3
+B02|House|5|-|0|3
+B04|NoGen|1|-|0|1
+B01|House|6|-|0|3

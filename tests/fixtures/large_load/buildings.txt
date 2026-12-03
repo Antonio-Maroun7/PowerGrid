@@ -1,0 +1,3 @@
+B01|First Building|T01
+B02|Second Building|T01,T02
+B03|Large Building|T02

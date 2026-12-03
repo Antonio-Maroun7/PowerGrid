@@ -1,24 +1,24 @@
 /*
- * Project : Power Grid & Generator Network in C++ (CSIS217 - Advanced Data Structures)
- * Authors : Antonio Maroun, George Frangieh
- * Date    : December 2026
- * File    : Network.h
- *
- * The Network class owns every item (grid nodes, buildings, generators),
+ * Project: Power Grid & Generator Network in C++
+ * Course: CSIS217 - Advanced Data Structures
+ * Authors: Antonio Maroun, George Frangieh
+ * Date: December 2026
+ * File: Network.h
+ * Description: The Network class owns every item (grid nodes, buildings, generators),
  * links them, computes the supply state and writes the reports.
  *
  * Storage:
  *   - grid tree   : ForestTree (first-child / next-sibling), entry = firstPlant
  *   - ID lookup   : three BSTs keyed by ID (grid nodes, buildings, generators)
- *   - sorted lists: buildings and generators in ascending ID order, taken once
- *                   from the BSTs after loading (used by every recomputation)
+ *   - sorted lists: grid nodes, buildings and generators in ascending ID order,
+ *                   taken once from the BSTs after loading
  */
 #ifndef NETWORK_H
 #define NETWORK_H
 
 #include <string>
 #include <vector>
-#include <ostream>
+#include <iostream>
 #include "Entities.h"
 #include "BST.h"
 
@@ -53,7 +53,7 @@ private:
     void assignBuildings();
     void allocateGenerators();
     void setUnitStates();
-    int rollUpLoads(GridNode* node);
+    long long rollUpLoads(GridNode* node);
 
     // ---- output helpers ----
     static std::string statusWord(const GridNode* node);
@@ -66,6 +66,10 @@ public:
 
     void clear();
     bool load(const std::string& folder, std::ostream& msg);
+
+    // Purpose: check whether all dataset files have loaded successfully.
+    // Input: None.
+    // Output: true when a dataset is loaded.
     bool isLoaded() const { return loaded; }
 
     void computeSupply();
@@ -76,12 +80,29 @@ public:
     void writeNetwork(std::ostream& out) const;
     void criticalAnalysis(std::ostream& out);
 
-    // Getters used by tests / the menu
+    // Purpose: read the count of units supplied by EDL.
+    // Input: None.
+    // Output: EDL unit count from the last computation.
     int getEdl() const { return edlCount; }
+
+    // Purpose: read the count of units supplied by private generators.
+    // Input: None.
+    // Output: GEN unit count from the last computation.
     int getGen() const { return genCount; }
+
+    // Purpose: read the count of units without power.
+    // Input: None.
+    // Output: DARK unit count from the last computation.
     int getDark() const { return darkCount; }
 
+    // Purpose: prevent constructing a second owner of the network objects.
+    // Input: source Network.
+    // Output: None (deleted).
     Network(const Network&) = delete;
+
+    // Purpose: prevent sharing ownership of network objects through assignment.
+    // Input: source Network.
+    // Output: None (deleted).
     Network& operator=(const Network&) = delete;
 };
 

@@ -1,0 +1,7 @@
+B08|East Resident|T30
+B06|Second Subscriber|T10
+B05|First Subscriber|T10
+B04|Off Grid|T10
+B03|Preferred|T20
+B02|Backup|T10,T20,T11
+B01|Third Choice|T10,T20,T30

@@ -1,10 +1,10 @@
 /*
- * Project : Power Grid & Generator Network in C++ (CSIS217 - Advanced Data Structures)
- * Authors : Antonio Maroun, George Frangieh
- * Date    : December 2026
- * File    : Network.cpp
- *
- * Implementation of the Network class: loading, the 4-step supply computation,
+ * Project: Power Grid & Generator Network in C++
+ * Course: CSIS217 - Advanced Data Structures
+ * Authors: Antonio Maroun, George Frangieh
+ * Date: December 2026
+ * File: Network.cpp
+ * Description: Implementation of the Network class: loading, the 4-step supply computation,
  * failures / restores, reports and the critical element analysis.
  */
 #include "Network.h"
@@ -17,15 +17,20 @@
 //  Construction / destruction
 // =====================================================================
 
-// Purpose : build an empty network.
+// Purpose: build an empty network.
+// Input: None.
+// Output: None.
 Network::Network()
     : firstPlant(nullptr), edlCount(0), genCount(0), darkCount(0), unitTotal(0), loaded(false) {}
 
-// Purpose : free every item owned by the network.
+// Purpose: free every item owned by the network.
+// Input: None.
+// Output: None.
 Network::~Network() { clear(); }
 
-// Purpose : delete every node of a forest (each node, its children, its next siblings).
-// Input   : first = first node of a sibling list.   Output: none.
+// Purpose: delete every node of a forest (each node, its children, its next siblings).
+// Input: first = first node of a sibling list.
+// Output: None.
 void Network::deleteTree(GridNode* first) {
     GridNode* cur = first;
     while (cur != nullptr) {
@@ -36,19 +41,19 @@ void Network::deleteTree(GridNode* first) {
     }
 }
 
-// Purpose : delete all items and empty all structures (used before a reload).
-// Input   : none.   Output: none.
+// Purpose: delete all items and empty all structures (used before a reload).
+// Input: None.
+// Output: None.
 void Network::clear() {
-    deleteTree(firstPlant);
-    firstPlant = nullptr;
-    for (size_t i = 0; i < buildingsSorted.size(); i++) delete buildingsSorted[i];
-    for (size_t i = 0; i < generatorsSorted.size(); i++) delete generatorsSorted[i];
-    gridIndex.clear();
-    buildingIndex.clear();
-    generatorIndex.clear();
     gridSorted.clear();
     buildingsSorted.clear();
     generatorsSorted.clear();
+    // The indexes receive objects as their files are read, before the sorted views exist.
+    generatorIndex.clear(true);
+    buildingIndex.clear(true);
+    gridIndex.clear();  // Each grid node is deleted by walking the forest.
+    deleteTree(firstPlant);
+    firstPlant = nullptr;
     edlCount = genCount = darkCount = unitTotal = 0;
     loaded = false;
 }
@@ -57,8 +62,9 @@ void Network::clear() {
 //  Loading
 // =====================================================================
 
-// Purpose : remove a trailing '\r' (files saved on Windows) and surrounding spaces.
-// Input   : line read from a file.   Output: cleaned line.
+// Purpose: remove a trailing '\r' (files saved on Windows) and surrounding spaces.
+// Input: line read from a file.
+// Output: cleaned line.
 std::string Network::cleanLine(const std::string& line) {
     size_t start = 0, end = line.size();
     while (start < end && (line[start] == ' ' || line[start] == '\t')) start++;
@@ -66,8 +72,9 @@ std::string Network::cleanLine(const std::string& line) {
     return line.substr(start, end - start);
 }
 
-// Purpose : split a line on a separator ('|' or ',').
-// Input   : line, sep.   Output: vector of the fields (each cleaned).
+// Purpose: split a line on a separator ('|' or ',').
+// Input: line, sep.
+// Output: vector of the fields (each cleaned).
 std::vector<std::string> Network::split(const std::string& line, char sep) {
     std::vector<std::string> fields;
     std::stringstream ss(line);
@@ -76,9 +83,10 @@ std::vector<std::string> Network::split(const std::string& line, char sep) {
     return fields;
 }
 
-// Purpose : attach child under parent, keeping the children in ascending ID order.
+// Purpose: attach child under parent, keeping the children in ascending ID order.
 //           (With parent == nullptr the child is a plant, added to the top-level list.)
-// Input   : parent (or nullptr), child.   Output: none.  Cost: O(number of siblings).
+// Input: parent (or nullptr), child.
+// Output: None.  Cost: O(number of siblings).
 void Network::addChildSorted(GridNode* parent, GridNode* child) {
     GridNode** link = (parent == nullptr) ? &firstPlant : &(parent->firstChild);
     while (*link != nullptr && (*link)->id < child->id) link = &((*link)->nextSibling);
@@ -87,8 +95,9 @@ void Network::addChildSorted(GridNode* parent, GridNode* child) {
     child->parent = parent;
 }
 
-// Purpose : read grid.txt  (ID|PARENT|CAPACITY|NAME). Parents come before children.
-// Input   : path of the file.   Output: false if the file cannot be opened.
+// Purpose: read grid.txt  (ID|PARENT|CAPACITY|NAME). Parents come before children.
+// Input: path of the file.
+// Output: true if the file was read successfully.
 bool Network::readGrid(const std::string& path) {
     std::ifstream in(path.c_str());
     if (!in) return false;
@@ -98,16 +107,17 @@ bool Network::readGrid(const std::string& path) {
         if (line.empty()) continue;
         std::vector<std::string> f = split(line, '|');
         if (f.size() < 4) continue;
-        GridNode* node = new GridNode(f[0], f[3], std::stoi(f[2]));
-        GridNode* parent = (f[1] == "-") ? nullptr : gridIndex.find(f[1]);   // O(log n) lookup
+        GridNode* node = new GridNode(f[0], f[3], std::stoll(f[2]));
+        GridNode* parent = (f[1] == "-") ? nullptr : gridIndex.find(f[1]);
         addChildSorted(parent, node);
         gridIndex.insert(node->id, node);
     }
-    return true;
+    return !in.bad();
 }
 
-// Purpose : read generators.txt  (ID|CAPACITY|NAME).
-// Input   : path.   Output: false if the file cannot be opened.
+// Purpose: read generators.txt  (ID|CAPACITY|NAME).
+// Input: path.
+// Output: true if the file was read successfully.
 bool Network::readGenerators(const std::string& path) {
     std::ifstream in(path.c_str());
     if (!in) return false;
@@ -117,14 +127,15 @@ bool Network::readGenerators(const std::string& path) {
         if (line.empty()) continue;
         std::vector<std::string> f = split(line, '|');
         if (f.size() < 3) continue;
-        Generator* g = new Generator(f[0], f[2], std::stoi(f[1]));
+        Generator* g = new Generator(f[0], f[2], std::stoll(f[1]));
         if (!generatorIndex.insert(g->id, g)) delete g;   // ignore a duplicate ID
     }
-    return true;
+    return !in.bad();
 }
 
-// Purpose : read buildings.txt  (ID|NAME|T1,T2,T3). Sources become pointers to transformers.
-// Input   : path.   Output: false if the file cannot be opened.
+// Purpose: read buildings.txt  (ID|NAME|T1,T2,T3). Sources become pointers to transformers.
+// Input: path.
+// Output: true if the file was read successfully.
 bool Network::readBuildings(const std::string& path) {
     std::ifstream in(path.c_str());
     if (!in) return false;
@@ -142,12 +153,13 @@ bool Network::readBuildings(const std::string& path) {
         }
         if (!buildingIndex.insert(b->id, b)) delete b;
     }
-    return true;
+    return !in.bad();
 }
 
-// Purpose : read units.txt  (BUILDING|UNIT|EDL_AMPS|GEN|GEN_AMPS|PRIORITY).
+// Purpose: read units.txt  (BUILDING|UNIT|EDL_AMPS|GEN|GEN_AMPS|PRIORITY).
 //           Each unit is appended to its building's vector and added to its load.
-// Input   : path.   Output: false if the file cannot be opened.
+// Input: path.
+// Output: true if the file was read successfully.
 bool Network::readUnits(const std::string& path) {
     std::ifstream in(path.c_str());
     if (!in) return false;
@@ -161,22 +173,23 @@ bool Network::readUnits(const std::string& path) {
         if (b == nullptr) continue;
         Unit u;
         u.name = f[1];
-        u.edlAmps = std::stoi(f[2]);
+        u.edlAmps = std::stoll(f[2]);
         u.genId = f[3];
-        u.genAmps = std::stoi(f[4]);
+        u.genAmps = std::stoll(f[4]);
         u.priority = std::stoi(f[5]);
         b->units.push_back(u);
         b->load += u.edlAmps;
         unitTotal++;
     }
-    return true;
+    return !in.bad();
 }
 
-// Purpose : after all files are read, take the sorted lists and set the pointers
+// Purpose: after all files are read, take the sorted lists and set the pointers
 //           unit -> building, unit -> generator and generator -> subscribers.
 //           Done only now because a vector may move its elements while it grows,
 //           so pointers to units are taken once the vectors are final.
-// Input   : none.   Output: none.
+// Input: None.
+// Output: None.
 void Network::linkAfterLoad() {
     gridIndex.toSortedVector(gridSorted);
     buildingIndex.toSortedVector(buildingsSorted);
@@ -193,9 +206,9 @@ void Network::linkAfterLoad() {
     }
 }
 
-// Purpose : option 1 - read the 4 files of a folder, build everything, compute the supply.
-// Input   : folder (empty = current folder), msg = stream for messages.
-// Output  : true on success.
+// Purpose: option 1 - read the 4 files of a folder, build everything, compute the supply.
+// Input: folder (empty = current folder), msg = stream for messages.
+// Output: true on success.
 bool Network::load(const std::string& folder, std::ostream& msg) {
     clear();
     std::string prefix = folder;
@@ -227,10 +240,11 @@ bool Network::load(const std::string& folder, std::ostream& msg) {
 //  Supply computation (the 4 steps + load roll-up)
 // =====================================================================
 
-// Purpose : Step 1 - a node is energized iff it is UP and its parent is energized.
-//           Pre-order walk of the forest. Cost O(number of grid nodes).
-// Input   : first = first node of a sibling list, parentEnergized = state of their parent
-//           (true for the plants, which have no parent).   Output: none.
+// Purpose: Step 1 - a node is energized iff it is UP and its parent is energized.
+//           Pre-order walk: O(N) time and O(H) stack for N nodes and depth H.
+// Input: first = first node of a sibling list, parentEnergized = state of their parent
+//           (true for the plants, which have no parent).
+// Output: None.
 void Network::energize(GridNode* first, bool parentEnergized) {
     for (GridNode* n = first; n != nullptr; n = n->nextSibling) {
         n->energized = n->up && parentEnergized;
@@ -238,8 +252,9 @@ void Network::energize(GridNode* first, bool parentEnergized) {
     }
 }
 
-// Purpose : set every grid node's load to 0 and empty the transformers' building lists.
-// Input   : first = first node of a sibling list.   Output: none.
+// Purpose: set every grid node's load to 0 and empty the transformers' building lists.
+// Input: first = first node of a sibling list.
+// Output: None.
 void Network::resetLoads(GridNode* first) {
     for (GridNode* n = first; n != nullptr; n = n->nextSibling) {
         n->load = 0;
@@ -248,10 +263,13 @@ void Network::resetLoads(GridNode* first) {
     }
 }
 
-// Purpose : Step 2 - assign buildings to transformers in up to 3 rounds.
+// Purpose: Step 2 - assign buildings to transformers in up to 3 rounds.
 //           Round r looks at the r-th source of every still-unassigned building,
-//           buildings taken in ascending ID order. Cost O(3 * B).
-// Input   : none.   Output: none (sets assignedTo and transformer loads).
+//           buildings taken in ascending ID order. Build the report lists in one
+//           final ascending-ID pass. O(B) amortized time for B buildings,
+//           at most B live assignment pointers, and O(1) other working space.
+// Input: None.
+// Output: None (sets assignedTo, loads and assigned lists).
 void Network::assignBuildings() {
     for (size_t i = 0; i < buildingsSorted.size(); i++) buildingsSorted[i]->assignedTo = nullptr;
 
@@ -260,27 +278,26 @@ void Network::assignBuildings() {
             Building* b = buildingsSorted[i];
             if (b->assignedTo != nullptr || round >= b->numSources) continue;
             GridNode* t = b->sources[round];
-            if (t->energized && t->load + b->load <= t->capacity) {
+            if (t->energized && b->load <= t->capacity - t->load) {
                 b->assignedTo = t;
                 t->load += b->load;
-                // keep t->assigned sorted by building ID (insertion step, no <algorithm>)
-                t->assigned.push_back(b);
-                int k = (int)t->assigned.size() - 1;
-                while (k > 0 && t->assigned[k - 1]->id > b->id) {
-                    t->assigned[k] = t->assigned[k - 1];
-                    k--;
-                }
-                t->assigned[k] = b;
             }
         }
     }
+
+    for (Building* b : buildingsSorted) {
+        if (b->assignedTo != nullptr) b->assignedTo->assigned.push_back(b);
+    }
 }
 
-// Purpose : Step 3 - for each UP generator, put one request per subscribed unit whose
+// Purpose: Step 3 - for each UP generator, put one request per subscribed unit whose
 //           building is on generators into a min-heap, then serve them in priority order.
 //           A request that does not fit is skipped; a smaller one later may still fit.
-//           Cost O(R log R) per generator, R = number of its requests.
-// Input   : none.   Output: none (sets servedByGen and the generators' counters).
+//           Time: O(B + U + G + S + sum(Rg * log(Rg + 1))), including resets,
+//           S visited subscribers and Rg requests for each generator g.
+//           Peak extra space: O(max Rg) because only one heap exists at a time.
+// Input: None.
+// Output: None (sets servedByGen and the generators' counters).
 void Network::allocateGenerators() {
     for (size_t i = 0; i < buildingsSorted.size(); i++)
         for (size_t j = 0; j < buildingsSorted[i]->units.size(); j++)
@@ -305,7 +322,7 @@ void Network::allocateGenerators() {
             }
         }
 
-        int remaining = gen->capacity;
+        long long remaining = gen->capacity;
         while (!heap.isEmpty()) {
             Request r = heap.extractMin();
             if (r.amount <= remaining) {
@@ -320,8 +337,9 @@ void Network::allocateGenerators() {
     }
 }
 
-// Purpose : Step 4 - give every unit exactly one state (EDL, GEN or DARK) and count them.
-// Input   : none.   Output: none (sets state, edlCount, genCount, darkCount).
+// Purpose: Step 4 - give every unit exactly one state (EDL, GEN or DARK) and count them.
+// Input: None.
+// Output: None (sets state, edlCount, genCount, darkCount).
 void Network::setUnitStates() {
     edlCount = genCount = darkCount = 0;
     for (size_t i = 0; i < buildingsSorted.size(); i++) {
@@ -335,19 +353,24 @@ void Network::setUnitStates() {
     }
 }
 
-// Purpose : load roll-up (post-order): substation = sum of its transformers,
+// Purpose: load roll-up (post-order): substation = sum of its transformers,
 //           plant = sum of its substations. Transformer loads come from step 2.
-// Input   : node = a grid node.   Output: the node's load.
-int Network::rollUpLoads(GridNode* node) {
+//           Across all plants: O(N) time and O(H) stack for N nodes and depth H.
+// Input: node = a grid node.
+// Output: the node's load.
+long long Network::rollUpLoads(GridNode* node) {
     if (node->type == 'T') return node->load;
-    int sum = 0;
+    long long sum = 0;
     for (GridNode* c = node->firstChild; c != nullptr; c = c->nextSibling) sum += rollUpLoads(c);
     node->load = sum;
     return sum;
 }
 
-// Purpose : recompute the whole supply state from scratch (steps 1-4 + roll-up).
-// Input   : none.   Output: none.
+// Purpose: recompute the whole supply state from scratch (steps 1-4 + roll-up).
+//           Time: O(N + B + U + G + S + sum(Rg * log(Rg + 1))).
+//           Working space: O(H + max Rg) besides the stored assignment lists.
+// Input: None.
+// Output: None.
 void Network::computeSupply() {
     if (!loaded) return;
     energize(firstPlant, true);        // step 1
@@ -363,10 +386,10 @@ void Network::computeSupply() {
 //  Fail / restore
 // =====================================================================
 
-// Purpose : options 2 and 3 - set a plant, substation, transformer or generator UP or DOWN.
+// Purpose: options 2 and 3 - set a plant, substation, transformer or generator UP or DOWN.
 //           The caller recomputes the supply state afterwards.
-// Input   : id = element ID, up = new status.
-// Output  : -1 if no such failable element, 0 if it was already in that status, 1 if changed.
+// Input: id = element ID, up = new status.
+// Output: -1 if no such failable element, 0 if it was already in that status, 1 if changed.
 int Network::setStatus(const std::string& id, bool up) {
     GridNode* node = gridIndex.find(id);
     if (node != nullptr) {
@@ -387,23 +410,26 @@ int Network::setStatus(const std::string& id, bool up) {
 //  Output
 // =====================================================================
 
-// Purpose : the one-line summary printed after options 1, 2 and 3.
-// Input   : out = stream.   Output: none.
+// Purpose: the one-line summary printed after options 1, 2 and 3.
+// Input: out = stream.
+// Output: None.
 void Network::printSummaryLine(std::ostream& out) const {
     out << "EDL: " << edlCount << " units | GEN: " << genCount
         << " units | DARK: " << darkCount << " units\n";
 }
 
-// Purpose : status word of a grid node: UP, UP (not energized) or DOWN.
-// Input   : node.   Output: the word.
+// Purpose: status word of a grid node: UP, UP (not energized) or DOWN.
+// Input: node.
+// Output: the word.
 std::string Network::statusWord(const GridNode* node) {
     if (!node->up) return "DOWN";
     if (!node->energized) return "UP (not energized)";
     return "UP";
 }
 
-// Purpose : option 4 - counts, DOWN elements, OVERLOADED nodes, DARK units by priority.
-// Input   : out = stream (screen or status.txt).   Output: none.
+// Purpose: option 4 - counts, DOWN elements, OVERLOADED nodes, DARK units by priority.
+// Input: out = stream (screen or status.txt).
+// Output: None.
 void Network::writeStatus(std::ostream& out) const {
     out << "EDL: " << edlCount << " | GEN: " << genCount << " | DARK: " << darkCount
         << " | TOTAL: " << unitTotal << "\n";
@@ -429,7 +455,7 @@ void Network::writeStatus(std::ostream& out) const {
     out << "\n";
 
     // DARK units sorted by priority (1, then 2, then 3); inside a priority by
-    // building ID then file order. Three passes keep it simple and stable: O(3 * U).
+    // building ID then file order. Three passes take O(B + U) time.
     out << "DARK UNITS:";
     if (darkCount == 0) out << " none";
     out << "\n";
@@ -444,10 +470,10 @@ void Network::writeStatus(std::ostream& out) const {
         }
 }
 
-// Purpose : print the grid forest in pre-order, 4 spaces per level, with the buildings
+// Purpose: print the grid forest in pre-order, 4 spaces per level, with the buildings
 //           assigned under each transformer.
-// Input   : out, first = first node of a sibling list, level = depth (0 for plants).
-// Output  : none.
+// Input: out, first = first node of a sibling list, level = depth (0 for plants).
+// Output: None.
 void Network::printTree(std::ostream& out, GridNode* first, int level) const {
     for (GridNode* n = first; n != nullptr; n = n->nextSibling) {
         std::string indent(level * 4, ' ');
@@ -464,8 +490,9 @@ void Network::printTree(std::ostream& out, GridNode* first, int level) const {
     }
 }
 
-// Purpose : option 5 - the whole network (tree, buildings on generators, generators).
-// Input   : out = stream (network.txt).   Output: none.
+// Purpose: option 5 - the whole network (tree, buildings on generators, generators).
+// Input: out = stream (network.txt).
+// Output: None.
 void Network::writeNetwork(std::ostream& out) const {
     printTree(out, firstPlant, 0);
 
@@ -489,10 +516,13 @@ void Network::writeNetwork(std::ostream& out) const {
     }
 }
 
-// Purpose : option 6 - fail each UP element alone, count DARK units, restore it,
+// Purpose: option 6 - fail each UP element alone, count DARK units, restore it,
 //           rank (most DARK first, ties by ID ascending) and print the top 5.
-//           Cost: E recomputations, E = number of UP elements.
-// Input   : out = stream (screen or critical.txt).   Output: none.
+//           With E UP elements, time is O(N + G + (E + 1) * C + E^2), where
+//           C bounds one supply recomputation. Space: O(E) results plus the
+//           working space for one recomputation.
+// Input: out = stream (screen or critical.txt).
+// Output: None.
 void Network::criticalAnalysis(std::ostream& out) {
     // One result per tested element.
     struct Result { std::string id; std::string name; int dark; };

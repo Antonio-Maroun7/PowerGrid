@@ -1,0 +1,10 @@
+P20|-|100|Spare Plant
+S30|P20|100|Spare Sub
+T40|S30|4|Spare Transformer
+P10|-|12|Main Plant
+S20|P10|30|East Sub
+T30|S20|10|East 2
+T20|S20|5|East 1
+S10|P10|6|West Sub
+T11|S10|8|West 2
+T10|S10|4|West 1

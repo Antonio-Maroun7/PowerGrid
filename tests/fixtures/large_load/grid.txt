@@ -1,0 +1,4 @@
+P01|-|2147483647|Plant
+S01|P01|2147483647|Substation
+T01|S01|2147483647|Preferred Transformer
+T02|S01|2147483647|Backup Transformer

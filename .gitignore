@@ -1,4 +1,7 @@
 *.exe
+/powergrid
+/build/
+/desktop.ini
 /status.txt
 /network.txt
 /critical.txt
