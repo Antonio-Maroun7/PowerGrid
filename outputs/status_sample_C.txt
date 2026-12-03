@@ -1,0 +1,12 @@
+EDL: 0 | GEN: 15 | DARK: 8 | TOTAL: 23
+DOWN: S01
+OVERLOADED: none
+DARK UNITS:
+    B02 Apt4 3
+    B02 Apt5 3
+    B02 Apt6 3
+    B03 Apt1 3
+    B03 Apt2 3
+    B03 Apt3 3
+    B03 Apt4 3
+    B03 Apt5 3

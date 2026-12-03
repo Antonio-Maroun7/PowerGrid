@@ -1,6 +1,6 @@
 /*
  * Project : Power Grid & Generator Network in C++ (CSIS217 - Advanced Data Structures)
- * Authors : <Antonio Maroun>, <George Farngieh>
+ * Authors : Antonio Maroun, George Frangieh
  * Date    : December 2026
  * File    : Network.cpp
  *

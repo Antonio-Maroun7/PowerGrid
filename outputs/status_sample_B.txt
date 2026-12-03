@@ -1,0 +1,7 @@
+EDL: 9 | GEN: 11 | DARK: 3 | TOTAL: 23
+DOWN: T01
+OVERLOADED: none
+DARK UNITS:
+    B02 Apt4 3
+    B02 Apt5 3
+    B02 Apt6 3
